@@ -8,13 +8,23 @@ import TransactionModal   from "../../components/transactions/TransactionModal";
 export default function TransactionsPage() {
   const { state, dispatch } = useApp();
   const [editTarget, setEditTarget] = useState(null);
+  
+  const [page, setPage] = useState(1);
+  const [total, setTotal] = useState(0);
+  const [limit, setLimit] = useState(50);
+
+  // Reset page to 1 when filters, active user, or limit change
+  useEffect(() => {
+    setPage(1);
+  }, [state.filters, state.activeUser, limit]);
 
   useEffect(() => {
     async function load() {
       dispatch({ type: "SET_LOADING", payload: { transactions: true } });
       try {
-        const res = await getTransactions(state.filters);
+        const res = await getTransactions(state.activeUser, { ...state.filters, page, limit });
         dispatch({ type: "SET_TRANSACTIONS", payload: res.data });
+        setTotal(res.total);
       } catch (e) {
         dispatch({ type: "SET_ERROR", payload: e.message });
       } finally {
@@ -22,7 +32,7 @@ export default function TransactionsPage() {
       }
     }
     load();
-  }, [state.filters, dispatch]);
+  }, [state.activeUser, state.filters, page, limit, dispatch]);
 
   return (
     <>
@@ -38,6 +48,11 @@ export default function TransactionsPage() {
         loading={state.loading.transactions}
         role={state.role}
         onEdit={(txn) => setEditTarget(txn)}
+        page={page}
+        total={total}
+        limit={limit}
+        onPageChange={setPage}
+        onLimitChange={setLimit}
       />
 
       {state.role === "admin" && (

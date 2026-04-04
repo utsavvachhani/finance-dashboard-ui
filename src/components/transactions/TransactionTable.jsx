@@ -6,14 +6,14 @@ import { deleteTransaction } from "../../api/financeApi";
 import { formatDate, amountWithSign, exportToCSV } from "../../utils/helpers";
 import Skeleton from "../ui/Skeleton";
 
-export default function TransactionTable({ transactions, loading, role, onEdit }) {
+export default function TransactionTable({ transactions, loading, role, onEdit, page = 1, total = 0, limit = 50, onPageChange, onLimitChange }) {
   const { dispatch } = useApp();
   const [deleting, setDeleting] = useState(null);
 
   async function handleDelete(id) {
     setDeleting(id);
     try {
-      await deleteTransaction(id);
+      await deleteTransaction(state.activeUser, id);
       dispatch({ type: "DELETE_TRANSACTION", payload: id });
     } finally {
       setDeleting(null);
@@ -50,16 +50,16 @@ export default function TransactionTable({ transactions, loading, role, onEdit }
     <div className="glass-card p-0 overflow-hidden w-full bg-white dark:bg-white/[0.03]">
       {/* Table header + Export */}
       <div className="flex items-center justify-between p-4 px-6 border-b border-slate-100 dark:border-white/5 bg-slate-50/50 dark:bg-white/[0.01]">
-        <span className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-500 bg-slate-100 dark:bg-white/5 px-2.5 py-1 rounded-md">{transactions.length} entries</span>
-        {role === "admin" && (
-          <button
-            id="export-csv-btn"
-            className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer border border-slate-200 dark:border-white/10 transition-all bg-white dark:bg-white/5 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:border-indigo-300 dark:hover:border-indigo-500/50 hover:bg-slate-50 dark:hover:bg-indigo-500/10 hover:shadow-sm outline-none"
-            onClick={() => exportToCSV(transactions)}
-          >
-            <Download size={14} /> Export to CSV
-          </button>
-        )}
+        <span className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-500 bg-slate-100 dark:bg-white/5 px-2.5 py-1 rounded-md">
+          {total > 0 ? `${(page - 1) * limit + 1} - ${Math.min(page * limit, total)} of ${total} entries` : '0 entries'}
+        </span>
+        <button
+          id="export-csv-btn"
+          className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer border border-slate-200 dark:border-white/10 transition-all bg-white dark:bg-white/5 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:border-indigo-300 dark:hover:border-indigo-500/50 hover:bg-slate-50 dark:hover:bg-indigo-500/10 hover:shadow-sm outline-none"
+          onClick={() => exportToCSV(transactions)}
+        >
+          <Download size={14} /> Export to CSV
+        </button>
       </div>
 
       <div className="overflow-x-auto w-full">
@@ -137,6 +137,42 @@ export default function TransactionTable({ transactions, loading, role, onEdit }
           </tbody>
         </table>
       </div>
+
+      {/* Pagination Footer */}
+      {total > 0 && (
+        <div className="flex flex-wrap items-center justify-between px-6 py-4 border-t border-slate-100 dark:border-white/5 bg-slate-50/50 dark:bg-white/[0.01] gap-3">
+          <div className="flex items-center gap-4">
+            <span className="text-xs text-slate-500 font-medium whitespace-nowrap">Page {page} of {Math.ceil(total / limit) || 1}</span>
+            <div className="flex items-center gap-2">
+              <span className="text-xs text-slate-500">Rows:</span>
+              <select 
+                value={limit} 
+                onChange={(e) => onLimitChange?.(Number(e.target.value))}
+                className="bg-white dark:bg-white/5 border border-slate-200 dark:border-white/10 text-slate-600 dark:text-slate-300 rounded-md text-xs py-1 pl-2 pr-6 outline-none cursor-pointer hover:bg-slate-50 dark:hover:bg-white/10 transition-colors appearance-none"
+                style={{ backgroundImage: "url(\"data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3E%3Cpath stroke='%2394a3b8' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='m6 8 4 4 4-4'/%3E%3C/svg%3E\")", backgroundPosition: "right 0.2rem center", backgroundRepeat: "no-repeat", backgroundSize: "1.2em 1.2em" }}
+              >
+                {[50, 100, 250, 400, 500].map(opt => <option key={opt} value={opt} className="bg-white dark:bg-[#1a1a2e]">{opt}</option>)}
+              </select>
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              disabled={page === 1}
+              onClick={() => onPageChange(page - 1)}
+              className="px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-200 dark:border-white/10 bg-white dark:bg-white/5 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-white/10 disabled:opacity-40 disabled:cursor-not-allowed transition-colors outline-none"
+            >
+              Previous
+            </button>
+            <button
+              disabled={page >= Math.ceil(total / limit) || total === 0}
+              onClick={() => onPageChange(page + 1)}
+              className="px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-200 dark:border-white/10 bg-white dark:bg-white/5 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-white/10 disabled:opacity-40 disabled:cursor-not-allowed transition-colors outline-none"
+            >
+              Next
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

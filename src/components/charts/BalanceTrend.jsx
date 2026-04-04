@@ -33,7 +33,7 @@ export default function BalanceTrend({ data, loading }) {
 
   return (
     <div className="glass-card min-h-[340px] flex flex-col gap-6">
-      <h3 className="text-sm font-semibold text-slate-800 dark:text-slate-300">Balance Trend — Last 6 Months</h3>
+      <h3 className="text-sm font-semibold text-slate-800 dark:text-slate-300">Balance Trend — Last 12 Months</h3>
       <div className="flex-1 w-full h-full min-h-[260px] -ml-2">
         <ResponsiveContainer width="100%" height="100%">
           <AreaChart data={data} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>

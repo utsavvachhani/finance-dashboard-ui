@@ -1,26 +1,29 @@
 // ─────────────────────────────────────────────────────────
 // Mock API Layer — Simulates async backend REST calls
-// All functions return Promises with realistic 300-700ms delay
+// Utilizes strictly structured sets over 12 months
 // ─────────────────────────────────────────────────────────
 
-import { mockTransactions } from "../data/mockData.js";
+import { userDataSets, CATEGORIES } from "../data/mockData.js";
 
 const delay = (ms) => new Promise((res) => setTimeout(res, ms));
-const randomDelay = () => delay(Math.random() * 400 + 300);
+const randomDelay = () => delay(Math.random() * 200 + 100);
 
-// In-memory store that persists during the session
-let transactionStore = [...mockTransactions];
+const USERS = ["utsav", "jil", "darshil", "jay", "rahul"];
+
+// Deep copy the initial static mock datasets so that additions during the session apply successfully and stay localized
+let globalStore = {};
+USERS.forEach(u => {
+  // It's crucial to array-clone and object-clone the mocked sets
+  globalStore[u] = userDataSets[u].map(txn => ({ ...txn }));
+});
 
 // ─── Transactions ─────────────────────────────────────────
 
-/**
- * GET /api/transactions
- * Returns all transactions (optionally filtered by query params)
- */
-export async function getTransactions({ type, category, search, sortBy = "date", sortOrder = "desc" } = {}) {
+export async function getTransactions(user, { type, category, search, sortBy = "date", sortOrder = "desc", page = 1, limit = null } = {}) {
   await randomDelay();
-
-  let result = [...transactionStore];
+  
+  if (!globalStore[user]) throw new Error("User not found");
+  let result = [...globalStore[user]];
 
   // Filter
   if (type && type !== "all")       result = result.filter((t) => t.type === type);
@@ -46,15 +49,21 @@ export async function getTransactions({ type, category, search, sortBy = "date",
     return sortOrder === "asc" ? aVal - bVal : bVal - aVal;
   });
 
-  return { data: result, total: result.length };
+  const total = result.length;
+
+  // Pagination
+  if (page && limit) {
+    const startIndex = (page - 1) * limit;
+    result = result.slice(startIndex, startIndex + limit);
+  }
+
+  return { data: result, total };
 }
 
-/**
- * POST /api/transactions
- * Creates a new transaction
- */
-export async function createTransaction(payload) {
+export async function createTransaction(user, payload) {
   await randomDelay();
+  if (!globalStore[user]) throw new Error("User not found");
+
   const newTxn = {
     id: `txn_${Date.now()}`,
     date: payload.date,
@@ -62,58 +71,52 @@ export async function createTransaction(payload) {
     category: payload.category,
     type: payload.type,
     description: payload.description,
+    user: user
   };
-  transactionStore = [newTxn, ...transactionStore];
+  globalStore[user] = [newTxn, ...globalStore[user]];
   return { data: newTxn };
 }
 
-/**
- * PUT /api/transactions/:id
- * Updates an existing transaction
- */
-export async function updateTransaction(id, payload) {
+export async function updateTransaction(user, id, payload) {
   await randomDelay();
-  transactionStore = transactionStore.map((t) =>
+  if (!globalStore[user]) throw new Error("User not found");
+
+  globalStore[user] = globalStore[user].map((t) =>
     t.id === id ? { ...t, ...payload, amount: Number(payload.amount) } : t
   );
-  const updated = transactionStore.find((t) => t.id === id);
+  const updated = globalStore[user].find((t) => t.id === id);
   if (!updated) throw new Error("Transaction not found");
   return { data: updated };
 }
 
-/**
- * DELETE /api/transactions/:id
- * Deletes a transaction
- */
-export async function deleteTransaction(id) {
+export async function deleteTransaction(user, id) {
   await randomDelay();
-  const exists = transactionStore.find((t) => t.id === id);
+  if (!globalStore[user]) throw new Error("User not found");
+
+  const exists = globalStore[user].find((t) => t.id === id);
   if (!exists) throw new Error("Transaction not found");
-  transactionStore = transactionStore.filter((t) => t.id !== id);
+  globalStore[user] = globalStore[user].filter((t) => t.id !== id);
   return { message: "Transaction deleted successfully" };
 }
 
 // ─── Analytics / Summary ─────────────────────────────────
 
-/**
- * GET /api/summary
- * Returns computed financial summary metrics
- */
-export async function getSummary() {
+export async function getSummary(user) {
   await randomDelay();
+  const store = globalStore[user] || [];
 
   const now = new Date();
   const thisMonth = now.getMonth();
   const thisYear = now.getFullYear();
 
-  const thisMonthTxns = transactionStore.filter((t) => {
+  const thisMonthTxns = store.filter((t) => {
     const d = new Date(t.date);
     return d.getMonth() === thisMonth && d.getFullYear() === thisYear;
   });
 
   const lastMonth = thisMonth === 0 ? 11 : thisMonth - 1;
   const lastMonthYear = thisMonth === 0 ? thisYear - 1 : thisYear;
-  const lastMonthTxns = transactionStore.filter((t) => {
+  const lastMonthTxns = store.filter((t) => {
     const d = new Date(t.date);
     return d.getMonth() === lastMonth && d.getFullYear() === lastMonthYear;
   });
@@ -121,8 +124,8 @@ export async function getSummary() {
   const sum = (txns, type) =>
     txns.filter((t) => t.type === type).reduce((acc, t) => acc + t.amount, 0);
 
-  const totalIncome  = sum(transactionStore, "income");
-  const totalExpense = sum(transactionStore, "expense");
+  const totalIncome  = sum(store, "income");
+  const totalExpense = sum(store, "expense");
   const totalBalance = totalIncome - totalExpense;
 
   const monthIncome   = sum(thisMonthTxns, "income");
@@ -146,12 +149,9 @@ export async function getSummary() {
   };
 }
 
-/**
- * GET /api/insights
- * Returns auto-generated financial insight cards
- */
-export async function getInsights() {
+export async function getInsights(user) {
   await randomDelay();
+  const store = globalStore[user] || [];
 
   const now = new Date();
   const thisMonth = now.getMonth();
@@ -159,7 +159,7 @@ export async function getInsights() {
   const lastMonth = thisMonth === 0 ? 11 : thisMonth - 1;
   const lastMonthYear = thisMonth === 0 ? thisYear - 1 : thisYear;
 
-  const expenses = transactionStore.filter((t) => t.type === "expense");
+  const expenses = store.filter((t) => t.type === "expense");
   const thisMonthExp = expenses.filter((t) => {
     const d = new Date(t.date);
     return d.getMonth() === thisMonth && d.getFullYear() === thisYear;
@@ -169,7 +169,6 @@ export async function getInsights() {
     return d.getMonth() === lastMonth && d.getFullYear() === lastMonthYear;
   });
 
-  // Category breakdown
   const categoryTotals = {};
   thisMonthExp.forEach((t) => {
     categoryTotals[t.category] = (categoryTotals[t.category] || 0) + t.amount;
@@ -185,8 +184,7 @@ export async function getInsights() {
     ? (((thisTotal - lastTotal) / lastTotal) * 100).toFixed(1)
     : "0.0";
 
-  // Savings rate
-  const thisMonthInc = transactionStore
+  const thisMonthInc = store
     .filter((t) => {
       const d = new Date(t.date);
       return t.type === "income" && d.getMonth() === thisMonth && d.getFullYear() === thisYear;
@@ -227,36 +225,34 @@ export async function getInsights() {
         id: "top_income",
         icon: "💼",
         title: "Primary Income Source",
-        value: transactionStore
+        value: store
           .filter((t) => t.type === "income")
           .reduce(
             (top, t) =>
               !top || t.amount > top.amount ? t : top,
             null
           )?.category || "N/A",
-        detail: "Largest single income category",
+        detail: "Largest income category",
         trend: "positive",
       },
     ],
   };
 }
 
-/**
- * GET /api/charts/trend
- * Returns monthly income vs expense data for the trend chart
- */
-export async function getBalanceTrend() {
+export async function getBalanceTrend(user) {
   await randomDelay();
+  const store = globalStore[user] || [];
 
   const months = [];
   const now = new Date();
 
-  for (let i = 5; i >= 0; i--) {
+  // Changed to 12 months exactly as requested by user
+  for (let i = 11; i >= 0; i--) {
     const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
     const m = d.getMonth();
     const y = d.getFullYear();
 
-    const monthTxns = transactionStore.filter((t) => {
+    const monthTxns = store.filter((t) => {
       const td = new Date(t.date);
       return td.getMonth() === m && td.getFullYear() === y;
     });
@@ -275,18 +271,15 @@ export async function getBalanceTrend() {
   return { data: months };
 }
 
-/**
- * GET /api/charts/breakdown
- * Returns category-wise expense breakdown for the pie chart
- */
-export async function getCategoryBreakdown() {
+export async function getCategoryBreakdown(user) {
   await randomDelay();
+  const store = globalStore[user] || [];
 
   const now = new Date();
   const thisMonth = now.getMonth();
   const thisYear = now.getFullYear();
 
-  const expenses = transactionStore.filter((t) => {
+  const expenses = store.filter((t) => {
     const d = new Date(t.date);
     return t.type === "expense" && d.getMonth() === thisMonth && d.getFullYear() === thisYear;
   });
@@ -306,6 +299,28 @@ export async function getCategoryBreakdown() {
     value,
     color: COLORS[i % COLORS.length],
   }));
+
+  return { data };
+}
+
+/**
+ * GET /api/charts/comparison
+ * Returns top income vs top expense categories
+ */
+export async function getSubcategoryComparison(user) {
+  await randomDelay();
+  const store = globalStore[user] || [];
+
+  const totals = {};
+  store.forEach(t => {
+    if (!totals[t.category]) totals[t.category] = { category: t.category, Income: 0, Expense: 0 };
+    if (t.type === "income") totals[t.category].Income += t.amount;
+    else totals[t.category].Expense += t.amount;
+  });
+
+  const data = Object.values(totals)
+    .sort((a, b) => (b.Income + b.Expense) - (a.Income + a.Expense))
+    .slice(0, 10);
 
   return { data };
 }

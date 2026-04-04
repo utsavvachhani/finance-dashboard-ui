@@ -48,10 +48,10 @@ export default function TransactionModal({ initialData, onClose }) {
     setError(null);
     try {
       if (isEditing) {
-        const res = await updateTransaction(initialData.id, form);
+        const res = await updateTransaction(state.activeUser, initialData.id, form);
         dispatch({ type: "UPDATE_TRANSACTION", payload: res.data });
       } else {
-        const res = await createTransaction(form);
+        const res = await createTransaction(state.activeUser, form);
         dispatch({ type: "ADD_TRANSACTION", payload: res.data });
       }
       handleClose();

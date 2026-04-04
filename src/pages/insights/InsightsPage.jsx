@@ -12,8 +12,8 @@ export default function InsightsPage() {
       dispatch({ type: "SET_LOADING", payload: { insights: true, charts: true } });
       try {
         const [insightsRes, breakdownRes] = await Promise.all([
-          getInsights(),
-          getCategoryBreakdown(),
+          getInsights(state.activeUser),
+          getCategoryBreakdown(state.activeUser),
         ]);
         dispatch({ type: "SET_INSIGHTS", payload: insightsRes.data });
         dispatch({ type: "SET_BREAKDOWN", payload: breakdownRes.data });
@@ -24,7 +24,7 @@ export default function InsightsPage() {
       }
     }
     load();
-  }, [state.transactions, dispatch]);
+  }, [state.activeUser, state.transactions, dispatch]);
 
   return (
     <>

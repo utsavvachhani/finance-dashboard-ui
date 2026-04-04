@@ -7,10 +7,12 @@ const defaultTheme = storedTheme === "light" || storedTheme === "dark"
   ? storedTheme 
   : window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
 
-// ─── Initial State ────────────────────────────────────────
+export const USERS = ["utsav", "jil", "darshil", "jay", "rahul"];
+
 const initialState = {
-  theme: defaultTheme,            // "light" | "dark"
-  role: "viewer",                 // "viewer" | "admin"
+  theme: defaultTheme,            
+  role: "viewer",
+  activeUser: localStorage.getItem("activeUser") || "utsav",
   transactions: [],
   filters: {
     type: "all",
@@ -23,6 +25,7 @@ const initialState = {
   insights: [],
   trendData: [],
   breakdownData: [],
+  comparisonData: [],
   loading: {
     transactions: false,
     summary: false,
@@ -32,7 +35,6 @@ const initialState = {
   error: null,
 };
 
-// ─── Reducer ──────────────────────────────────────────────
 function reducer(state, action) {
   switch (action.type) {
     case "TOGGLE_THEME":
@@ -40,6 +42,9 @@ function reducer(state, action) {
 
     case "SET_ROLE":
       return { ...state, role: action.payload };
+
+    case "SET_ACTIVE_USER":
+      return { ...state, activeUser: action.payload };
 
     case "SET_LOADING":
       return { ...state, loading: { ...state.loading, ...action.payload } };
@@ -61,6 +66,9 @@ function reducer(state, action) {
 
     case "SET_BREAKDOWN":
       return { ...state, breakdownData: action.payload };
+      
+    case "SET_COMPARISON":
+      return { ...state, comparisonData: action.payload };
 
     case "SET_FILTERS":
       return { ...state, filters: { ...state.filters, ...action.payload } };
@@ -87,12 +95,12 @@ function reducer(state, action) {
   }
 }
 
-// ─── Provider ─────────────────────────────────────────────
 export function AppProvider({ children }) {
   const [state, dispatch] = useReducer(reducer, initialState);
 
   const toggleTheme = useCallback(() => dispatch({ type: "TOGGLE_THEME" }), []);
   const setRole = useCallback((role) => dispatch({ type: "SET_ROLE", payload: role }), []);
+  const setActiveUser = useCallback((user) => dispatch({ type: "SET_ACTIVE_USER", payload: user }), []);
   const setFilters = useCallback((filters) => dispatch({ type: "SET_FILTERS", payload: filters }), []);
 
   useEffect(() => {
@@ -103,15 +111,18 @@ export function AppProvider({ children }) {
       document.documentElement.classList.remove("dark");
     }
   }, [state.theme]);
+  
+  useEffect(() => {
+    localStorage.setItem("activeUser", state.activeUser);
+  }, [state.activeUser]);
 
   return (
-    <AppContext.Provider value={{ state, dispatch, toggleTheme, setRole, setFilters }}>
+    <AppContext.Provider value={{ state, dispatch, toggleTheme, setRole, setActiveUser, setFilters }}>
       {children}
     </AppContext.Provider>
   );
 }
 
-// ─── Hook ─────────────────────────────────────────────────
 export function useApp() {
   const ctx = useContext(AppContext);
   if (!ctx) throw new Error("useApp must be used inside AppProvider");
