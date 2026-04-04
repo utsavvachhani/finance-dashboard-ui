@@ -1,10 +1,16 @@
-import { createContext, useContext, useReducer, useCallback } from "react";
+import { createContext, useContext, useReducer, useCallback, useEffect } from "react";
 
 const AppContext = createContext(null);
 
+const storedTheme = localStorage.getItem("theme");
+const defaultTheme = storedTheme === "light" || storedTheme === "dark" 
+  ? storedTheme 
+  : window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+
 // ─── Initial State ────────────────────────────────────────
 const initialState = {
-  role: "viewer",               // "viewer" | "admin"
+  theme: defaultTheme,            // "light" | "dark"
+  role: "viewer",                 // "viewer" | "admin"
   transactions: [],
   filters: {
     type: "all",
@@ -29,6 +35,9 @@ const initialState = {
 // ─── Reducer ──────────────────────────────────────────────
 function reducer(state, action) {
   switch (action.type) {
+    case "TOGGLE_THEME":
+      return { ...state, theme: state.theme === "dark" ? "light" : "dark" };
+
     case "SET_ROLE":
       return { ...state, role: action.payload };
 
@@ -82,11 +91,21 @@ function reducer(state, action) {
 export function AppProvider({ children }) {
   const [state, dispatch] = useReducer(reducer, initialState);
 
+  const toggleTheme = useCallback(() => dispatch({ type: "TOGGLE_THEME" }), []);
   const setRole = useCallback((role) => dispatch({ type: "SET_ROLE", payload: role }), []);
   const setFilters = useCallback((filters) => dispatch({ type: "SET_FILTERS", payload: filters }), []);
 
+  useEffect(() => {
+    localStorage.setItem("theme", state.theme);
+    if (state.theme === "dark") {
+      document.documentElement.classList.add("dark");
+    } else {
+      document.documentElement.classList.remove("dark");
+    }
+  }, [state.theme]);
+
   return (
-    <AppContext.Provider value={{ state, dispatch, setRole, setFilters }}>
+    <AppContext.Provider value={{ state, dispatch, toggleTheme, setRole, setFilters }}>
       {children}
     </AppContext.Provider>
   );

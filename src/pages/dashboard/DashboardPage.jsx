@@ -2,7 +2,6 @@ import { useEffect } from "react";
 import { useApp } from "../../context/AppContext";
 import {
   getSummary,
-  getTransactions,
   getBalanceTrend,
   getCategoryBreakdown,
   getInsights,
@@ -17,7 +16,7 @@ export default function DashboardPage() {
 
   useEffect(() => {
     async function load() {
-      dispatch({ type: "SET_LOADING", payload: { summary: true, charts: true } });
+      dispatch({ type: "SET_LOADING", payload: { summary: true, charts: true, insights: true } });
       try {
         const [summaryRes, trendRes, breakdownRes, insightsRes] = await Promise.all([
           getSummary(),
@@ -32,30 +31,27 @@ export default function DashboardPage() {
       } catch (e) {
         dispatch({ type: "SET_ERROR", payload: e.message });
       } finally {
-        dispatch({ type: "SET_LOADING", payload: { summary: false, charts: false } });
+        dispatch({ type: "SET_LOADING", payload: { summary: false, charts: false, insights: false } });
       }
     }
     load();
   }, [state.transactions, dispatch]);
 
   return (
-    <div className="page-content">
-      <div className="page-header">
-        <h1 className="page-title">Dashboard</h1>
-        <p className="page-subtitle">Your financial overview at a glance</p>
+    <>
+      <div className="flex flex-col gap-1 mb-2">
+        <h1 className="text-2xl font-bold font-outfit tracking-tight text-slate-900 dark:text-slate-100">Dashboard</h1>
+        <p className="text-sm text-slate-500 dark:text-slate-400">Your financial overview at a glance</p>
       </div>
 
-      {/* Summary Cards */}
       <SummaryCards summary={state.summary} loading={state.loading.summary} />
 
-      {/* Charts Row */}
-      <div className="charts-grid">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
         <BalanceTrend data={state.trendData} loading={state.loading.charts} />
         <CategoryPie  data={state.breakdownData} loading={state.loading.charts} />
       </div>
 
-      {/* Insights */}
       <InsightsPanel insights={state.insights} loading={state.loading.insights} />
-    </div>
+    </>
   );
 }

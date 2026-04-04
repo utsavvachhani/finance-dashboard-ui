@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useApp } from "../../context/AppContext";
 import { getTransactions } from "../../api/financeApi";
 import TransactionTable   from "../../components/transactions/TransactionTable";
@@ -7,8 +7,8 @@ import TransactionModal   from "../../components/transactions/TransactionModal";
 
 export default function TransactionsPage() {
   const { state, dispatch } = useApp();
+  const [editTarget, setEditTarget] = useState(null);
 
-  // Re-fetch whenever filters change
   useEffect(() => {
     async function load() {
       dispatch({ type: "SET_LOADING", payload: { transactions: true } });
@@ -25,10 +25,10 @@ export default function TransactionsPage() {
   }, [state.filters, dispatch]);
 
   return (
-    <div className="page-content">
-      <div className="page-header">
-        <h1 className="page-title">Transactions</h1>
-        <p className="page-subtitle">Manage and explore all your financial activity</p>
+    <>
+      <div className="flex flex-col gap-1">
+        <h1 className="text-2xl font-bold font-outfit tracking-tight text-slate-900 dark:text-slate-100">Transactions</h1>
+        <p className="text-sm text-slate-500 dark:text-slate-400">Manage and explore all your financial activity</p>
       </div>
 
       <FilterBar />
@@ -37,10 +37,15 @@ export default function TransactionsPage() {
         transactions={state.transactions}
         loading={state.loading.transactions}
         role={state.role}
+        onEdit={(txn) => setEditTarget(txn)}
       />
 
-      {/* Admin-only: Add Transaction Modal rendered here at page level */}
-      {state.role === "admin" && <TransactionModal />}
-    </div>
+      {state.role === "admin" && (
+        <TransactionModal 
+          initialData={editTarget} 
+          onClose={() => setEditTarget(null)} 
+        />
+      )}
+    </>
   );
 }
